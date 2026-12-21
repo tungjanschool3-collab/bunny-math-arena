@@ -43,7 +43,7 @@ function fail(reason){
 clearTimeout(timeout);token++;let old=peer;peer=null;old?.destroy();connections.clear();members=[];mine=0;upstream=null;show('home');alertUser(reason);$('start').disabled=$('join').disabled=false
 }
 function network(create){
-host=create;let id='bma-th-v3-'+room.toLowerCase()
+host=create;let id='bma-th-v4-'+room.toLowerCase()
 $('start').disabled=$('join').disabled=true;alertUser('กำลังเชื่อมต่อ…')
 const p=peer=new Peer(create?id:undefined,{debug:0})
 timeout=setTimeout(()=>{if(peer===p)fail('เชื่อมต่อไม่ได้ โปรดลองห้องใหม่หรือตรวจเครือข่าย')},20000)
@@ -61,6 +61,7 @@ if(m.kind==='welcome'){mine=m.id;offset=m.now-(m.at+Date.now())/2;clearTimeout(t
 if(m.kind==='lobby'){members=m.members;config=m.config;lobby()}
 if(m.kind==='begin'){deck=m.deck;members=m.members;begin()}
 if(m.kind==='readyList'&&stage==='practice')for(let id of m.ids)readyIds.add(id)
+if(m.kind==='dodge')receiveDodge(m.id,m)
 if(m.kind==='ack'&&m.round===round)confirmed=true
 if(m.kind==='phase')apply(m)
 if(m.kind==='end')finish(m.members)
@@ -80,6 +81,7 @@ let k=m.info?.avatar
 members.push({id:key,name:clean(m.info?.name)||'เพื่อน',avatar:Number.isInteger(k)&&k>=0&&k<4?k:0,score:0})
 c.send({kind:'welcome',id:key,now:Date.now(),at:m.at});tellLobby()
 }else if(key!==undefined&&m.kind==='ready')markReady(key)
+else if(key!==undefined&&m.kind==='dodge')receiveDodge(key,m)
 else if(key!==undefined&&m.kind==='answer'&&m.round===round){accept(key,m.choice);if(picks[key]===m.choice)c.send({kind:'ack',round})}
 })
 c.on('close',()=>{if(peer!==p||!connections.delete(key))return
@@ -127,8 +129,9 @@ let k=token
 setTimeout(()=>{
 if(k!==token||mode!=='arena')return
 if(name==='countdown')phase('question',config.sec)
-if(name==='question')phase('answer',1.7)
-if(name==='answer'){if(round+1<deck.length)phase('question',config.sec);else phase('finish',6)}
+if(name==='question')phase('answer',1.5)
+if(name==='obstacle')phase('question',config.sec)
+if(name==='answer'){if(round+1<deck.length)phase('obstacle',gapSeconds);else phase('finish',6)}
 if(name==='finish'){broadcast({kind:'end',members});finish(members)}
 },duration*1000)
 }
@@ -146,10 +149,11 @@ for(let [i,b] of [...$('keys').children].entries()){
 b.className=stage==='answer'?(i===correct()?'correct':i===localChoice?'wrong':''):''
 b.querySelector('b').textContent=stage==='answer'?d.answers[i]:'·'
 }
-tags();update()
+gapSetup();tags();update()
 }
 function accept(id,choice){if(stage==='question'&&Date.now()>=until-config.sec*1000+750&&Date.now()<until&&Number.isInteger(choice)&&choice>=0&&choice<4&&picks[id]===undefined)picks[id]=choice}
 function choose(i){
+if(mode==='arena'&&stage==='obstacle'){doDodge(i);return}
 if(mode==='arena'&&stage==='practice'){tryMove(i);return}
 if(mode!=='arena'||stage!=='question'||voted||remaining()>config.sec-.8||remaining()<=0)return
 if(host){accept(0,i);if(picks[0]!==i)return}else upstream.send({kind:'answer',choice:i,round})
@@ -158,9 +162,19 @@ pressedAt=performance.now()/1000;confirmed=host;motionSound(i);voted=true;localC
 actions.forEach((x,i)=>{let b=node('button',x,$('keys'));node('b','·',b);b.onclick=()=>choose(i)})
 addEventListener('keydown',e=>{let i=arrows.indexOf(e.key);if(i>=0&&mode==='arena'){e.preventDefault();if(!e.repeat)choose(i)}})
 function remaining(){return Math.max(0,(until-Date.now()-offset)/1000)}
+let beatIndex=-1,beatStage=''
 function update(){
+if(['question','answer','obstacle'].includes(stage)){
+  const duration=stage==='question'?config.sec:stage==='answer'?1.5:gapSeconds
+  const b=Math.max(0,Math.floor((duration-remaining())*2))
+  if(beatStage!==stage||beatIndex!==b){
+    beatStage=stage;beatIndex=b
+    rhythm(round*(config.sec*2+9)+(stage==='question'?0:config.sec*2+(stage==='answer'?0:3))+b)
+  }
+}
+if(stage==='obstacle'){dodgeBeat(gapTime());return}
 if(stage==='practice'){lessonFrame();return}
-let r=remaining(),len=stage==='question'?config.sec:stage==='countdown'?4:stage==='finish'?6:1.7,elapsed=Math.max(0,len-r)
+let r=remaining(),len=stage==='question'?config.sec:stage==='countdown'?4:stage==='finish'?6:1.5,elapsed=Math.max(0,len-r)
 $('meter').firstChild.style.width=Math.min(100,r/len*100)+'%'
 $('timer').textContent=stage==='question'?Math.ceil(r)+' วิ':''
 let status=stage==='countdown'?(['3','2','1','GO!'][Math.min(3,Math.floor(elapsed))]):stage==='question'?(elapsed<.8?'คิดคำตอบ':voted?(sounded?(localChoice===correct()?'ถูกต้อง! ⭐':'ยังไม่ถูก • รอดูเฉลย'):'ส่งคำตอบแล้ว'):'กดท่าที่ตรงกับคำตอบ'):stage==='answer'?(picks[mine]===correct()?'ถูกต้อง! +1 ⭐':picks[mine]===undefined?'หมดเวลา':'ลองใหม่ข้อหน้า')+'　'+actions[correct()]:elapsed<2?'อีกนิดเดียว!':'เย้! เก่งมาก'
@@ -173,7 +187,7 @@ for(let [i,b] of [...$('keys').children].entries())b.lastChild.textContent=deck[
 let beat=Math.floor(elapsed*2)
 if(beat!==musicStep){musicStep=beat
 if(stage==='countdown'&&beat%2===0)beep(beat===6?990:660,.22)
-if(stage==='question'){beep([131,165,196,220,196,165,147,175][beat%8],.31,.055,'triangle');beep(76,.14,.075);beep(beat%2?523:659,.15,.018,'sine',.22)}
+
 }
 }
 function finish(list){
@@ -187,7 +201,8 @@ const tracks=new Map(),hero=node('canvas','',$('hero'))
 let renderer
 try{renderer=new THREE.WebGLRenderer({antialias:true})}catch{}
 let size=0
-function paint(canvas,kind,action,t,preview=false,own=false){
+function paint(canvas,kind,action,t,preview=false,own=false,id=mine){
+let gate=!preview&&stage==="obstacle"?hurdlePose(id):null
 let ctx=canvas.getContext('2d'),multi=mode==='arena'&&members.length>1
 let ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
 let h=multi?360:540,w=Math.round(h*Math.min(5,Math.max(.35,ratio)))
@@ -203,11 +218,15 @@ let {sc,cam,root,body,head,limbs,parts}=tracks.get(kind)
 cam.aspect=w/h;cam.fov=cam.aspect<1?58:48;cam.updateProjectionMatrix();cam.updateMatrixWorld()
 let salute=preview,power=action<0?0:ease(age/impactTime)*(1-ease((age-.55)/.33))
 let side=action===0?-1:action===3?1:0,sit=action===1?power:0,lift=action===2?Math.max(0,1-((age-.34)/.34)**2)*1.16:salute?Math.abs(Math.sin(t*4))*.21:0
-body.rotation.order='YXZ';body.rotation.y=salute?Math.sin(t)*.26:Math.PI-side*power*1.05;body.rotation.x=.08+.35*sit;body.rotation.z=.05*Math.sin(run)+side*.17*power
-body.scale.set(.88,.88-sit*.28,.88);body.position.y=.11+lift-.14*sit+.08*Math.sin(run)**2;head.rotation.y=side*power*.32
+let duck=gate&&!gate.jump?gate.power:0
+if(gate?.jump)lift=gate.power*.96
+body.rotation.order='YXZ';body.rotation.y=salute?Math.sin(t)*.26:Math.PI-side*power*1.05;body.rotation.x=.08+.35*sit+.70*duck;body.rotation.z=.05*Math.sin(run)+side*.17*power
+body.scale.set(.88,.88-sit*.28-.33*duck,.88);body.position.y=.11+lift-.14*sit+.08*Math.sin(run)**2-.035*duck;head.rotation.y=side*power*.32
 for(let {s,leg,arm,ear} of limbs){
 arm.children[1].scale.x=arm.children[1].scale.z=.215+(side===s?.07*power:0)
 leg.rotation.x=s*Math.cos(run)*.82*(1-sit);leg.rotation.z=s*sit*1.23;leg.position.x=s*(.19+.22*sit)
+if(gate)leg.rotation.x=leg.rotation.x*(1-gate.power)-.7*gate.power
+ear.rotation.x=(kind===3?1.35:0)+.81*duck
 ear.rotation.z=s*(-.21+.13*Math.sin(run*2))
 let v=new THREE.Vector3(0,-.46,0).applyEuler(new THREE.Euler(-s*.86*Math.cos(run),0,s*(.43+lift*1.72)))
 if(sit)v.set(s*.46,.05,.2)
@@ -223,7 +242,7 @@ arm.children[1].scale.y=.237/arm.scale.y;arm.children[2].scale.y=.07/arm.scale.y
 }
 let distance=end<0?t*3:Math.min(end,2.48)*5
 parts.forEach((a,j)=>a.position.z=6-((j*3+480-(distance%48))%48))
-finishScene(tracks.get(kind),end,w,h)
+finishScene(tracks.get(kind),end,w,h);moveGate(tracks.get(kind),gate)
 if(size!==w+10000*h){renderer.setSize(w,h,false);size=w+10000*h}
 renderer.render(sc,cam);ctx.drawImage(renderer.domElement,0,0)
 }else{
@@ -233,6 +252,7 @@ ctx.textAlign='center'
 if(!preview&&flight>=0&&(stage==='question'||stage==='answer')){
 paintChoices(ctx,w,h,action,age,flight,own,!own||confirmed)
 }
+if(gate)obstacleFeedback(ctx,w,h,gate)
 if(training)lessonHint(ctx,w,h,age)
 if(end>=2)confetti(ctx,w,h,end-2)
 }
@@ -241,6 +261,6 @@ requestAnimationFrame(animate);if(time-frame<(members.length>=3?52:33))return;fr
 if(mode==='home')paint(hero,avatar,-1,time/1000,true)
 else if(mode==='arena'&&stage){
 update()
-for(let m of members){if(stage==='practice'&&m.id!==mine)continue;let act=stage==='answer'?picks[m.id]:stage==='question'&&m.id===mine?localChoice:-1;paint($('canvas'+m.id),m.avatar,act??-1,time/1000,false,m.id===mine)}
+for(let m of members){if(stage==='practice'&&m.id!==mine)continue;let act=stage==='answer'?picks[m.id]:stage==='question'&&m.id===mine?localChoice:-1;paint($('canvas'+m.id),m.avatar,act??-1,time/1000,false,m.id===mine,m.id)}
 }}
 requestAnimationFrame(animate)
