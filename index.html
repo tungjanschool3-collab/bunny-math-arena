@@ -1,0 +1,23 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Bunny Math Arena • สนามวิ่งคิดเลข</title>
+<link rel="stylesheet" href="style.css"></head>
+<body><header><strong>🐰 BUNNY <em>MATH ARENA</em></strong><nav><button id="sound">♫ เปิดเสียง</button><button id="full">⛶ เต็มจอ</button><button id="exit" hidden>ออก</button></nav></header>
+<main id="home"><section class="intro"><div class="eyebrow">สนามวิ่งคิดเลข • 1–4 คน</div><h1>วิ่งให้ไว<br><span>คิดให้ทัน!</span></h1><div id="hero"></div>
+<div class="tips">เลือกคำตอบด้วยปุ่มบนจอ หรือปุ่มลูกศร<br>← ชกซ้าย　 ↓ นั่ง　 ↑ กระโดด　 → ชกขวา</div></section>
+<section class="panel">
+<h2>เลือกนักวิ่ง</h2>
+<div id="avatars" class="row"></div>
+<input id="nick" maxlength="16" placeholder="ชื่อเล่น (ไม่ต้องใช้ชื่อจริง)" aria-label="ชื่อเล่น">
+<div class="tabs row"><button id="createTab" class="sel">ตั้งเกม</button><button id="joinTab">เข้าห้องเพื่อน</button></div>
+<div id="setup">
+<div class="line"><label>ผู้เล่น <select id="capacity"><option value="1">1 คน • เล่นเดี่ยว</option><option value="2">2 คน • ออนไลน์</option><option value="3">3 คน • ออนไลน์</option><option value="4">4 คน • ออนไลน์</option></select></label>
+<label>จำนวนข้อ <input type="number" id="count" min="1" max="400" value="20"></label></div>
+<div class="line"><label>ชนิดตัวเลข<select id="type"><option value="0">ทศนิยม</option><option value="1">จำนวนนับ</option><option value="2">ผสมทั้งสองแบบ</option></select></label><label>เวลาตอบ<select id="seconds"><option value="3">3 วินาที</option><option value="5" selected>5 วินาที</option><option value="8">8 วินาที</option><option value="12">12 วินาที</option></select></label></div>
+<div id="ops" class="row"></div><small id="available"></small>
+<button class="primary" id="start">เริ่มวิ่งคนเดียว ▶</button></div>
+<div id="joining" hidden><p>เปิดเกมคนละเครื่อง แล้วกรอกรหัสที่เพื่อนส่งให้</p><input id="code" maxlength="6" placeholder="รหัส 6 ตัว" autocomplete="off"><button class="primary" id="join">เข้าห้อง ▶</button></div>
+<div id="status" role="status"></div></section></main>
+<section id="lobby" class="panel center" hidden><h2>ห้องเพื่อน</h2><small>แชร์รหัสหรือลิงก์ให้เพื่อนที่ไว้ใจ</small><div id="room"></div><button id="copy">คัดลอกลิงก์</button><p id="settings"></p><div id="members"></div><p id="waiting"></p><button id="launch" class="primary">เริ่มพร้อมกัน ▶</button></section>
+<section id="arena" hidden><div id="hud"><span id="round"></span><b id="equation"></b><span id="timer"></span></div><div id="meter"><div></div></div><div id="screens"></div><div id="notice"></div><div id="keys" class="row"></div></section>
+<section id="result" class="panel center" hidden><h2>🏁 เข้าเส้นชัยแล้ว!</h2><div id="scores"></div><button class="primary" id="again">เล่นอีกครั้ง</button><button id="back">กลับหน้าแรก</button><h3>เฉลย • คำตอบของคุณ</h3><div id="review"></div></section>
+<footer>เล่นออนไลน์ผ่าน PeerJS • เจ้าของห้องต้องเปิดเกมไว้ • ใช้ชื่อเล่นและแชร์ห้องเฉพาะกับเพื่อน<br><a href="answers.csv" download>ดาวน์โหลดโจทย์พร้อมเฉลย 400 ข้อ</a>　·　<a href="https://github.com/tungjanschool3-collab/bunny-math-arena">GitHub</a></footer>
+<script src="three.min.js"></script><script src="peer.min.js"></script><script src="track.js"></script><script src="questions.js"></script><script src="game.js"></script></body></html>
