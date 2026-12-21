@@ -55,5 +55,16 @@ if(kind===1){ear.children.forEach(o=>o.visible=false);obj(ear,fur,0,.35,0,1,1,1,
 if(kind===2)ear.children[0].material=mats[ink]
 if(kind===3)ear.rotation.x=1.35
 }}
-return {sc,cam,body,root,head,limbs,parts,bar,hurdle}
+const finish=group(sc),crowd=group(sc),fans=[]
+for(let j=-8;j<8;j++)for(let k=0;k<3;k++)box(finish,(j+k)%2?white:ink,(j+.5)*.54,.035,k*.43,.54,.04,.43)
+for(let s of [-1,1]){box(finish,rose,s*4.15,2,0,.2,4,.2);obj(finish,yellow,s*4.15,4.1,0,.26,.26,.26)}
+for(let j=-8;j<8;j++)for(let k=0;k<2;k++)box(finish,(j+k)%2?ink:white,(j+.5)*.52,3.49+k*.48,0,.52,.48,.12)
+for(let s of [-1,1])for(let j=0;j<5;j++){
+let p=group(crowd,s*(2.04+.71*j+(j%2)*.36),0,1.15-j*1.16),skin=[0xffc18e,0xad6241,0xffdbb8][j%3],shirt=[rose,blue,yellow,0x00cda7,0xb24fff][s>0?4-j:j],hands=[]
+p.rotation.y=-s*.39;obj(p,shirt,0,.84,0,.34,.42,.245);obj(p,skin,0,1.5,0,.39,.38,.356);obj(p,ink,0,1.7,-.036,.401,.244,.365)
+obj(p,rose,0,1.38,.334,.073,.046,.026)
+for(let l of [-1,1]){obj(p,ink,l*.134,1.514,.33,.034,.044,.026);obj(p,blue,l*.155,.34,0,.117,.32,.12);obj(p,white,l*.155,.086,.06,.15,.088,.2)
+let arm=group(p,l*.31,1.04,.09);obj(arm,shirt,0,0,.15,.115,.115,.23);obj(arm,skin,0,0,.41,.115,.124,.126);hands.push(arm)}
+fans.push({p,hands,j})}
+return {finish,crowd,fans,sc,cam,body,root,head,limbs,parts,bar,hurdle}
 }
