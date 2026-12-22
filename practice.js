@@ -80,7 +80,11 @@ function markReady(id){
   readyIds.add(id)
   let online=members.filter(m=>!m.left)
   broadcast({kind:'readyList',ids:[...readyIds]})
-  if(online.every(m=>readyIds.has(m.id)))phase('countdown',4)
+  if(!raceStart&&online.every(m=>readyIds.has(m.id))){
+    const at=Date.now()+(online.length>1?1000:0)
+    broadcast({kind:'startAt',at})
+    scheduleRace(at)
+  }
 }
 function endLesson(){
   $('runNow').hidden=true
@@ -93,7 +97,7 @@ function lessonFrame(){
   if(lesson===4){
     if(!$('runNow').hidden)return
     let pending=members.filter(m=>!m.left&&!readyIds.has(m.id))
-    $('notice').textContent='รอเพื่อนอีก '+pending.length+' คน'
+    $('notice').textContent=pending.length?'รอเพื่อนอีก '+pending.length+' คน':'เตรียมออกตัว'
     return
   }
   if(matched!==null&&now-matched>=1.05){

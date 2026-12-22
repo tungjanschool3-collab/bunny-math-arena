@@ -50,7 +50,7 @@ function fail(reason){
 clearTimeout(timeout);token++;let old=peer;peer=null;old?.destroy();connections.clear();members=[];mine=0;upstream=null;show('home');alertUser(reason);$('start').disabled=$('join').disabled=false
 }
 function network(create){
-host=create;let id='bma-th-v4-'+room.toLowerCase()
+host=create;let id='bma-th-v6-'+room.toLowerCase()
 $('start').disabled=$('join').disabled=true;alertUser('กำลังเชื่อมต่อ…')
 const p=peer=new Peer(create?id:undefined,{debug:0})
 timeout=setTimeout(()=>{if(peer===p)fail('เชื่อมต่อไม่ได้ โปรดลองห้องใหม่หรือตรวจเครือข่าย')},20000)
@@ -70,6 +70,8 @@ if(m.kind==='begin'){deck=m.deck;members=m.members;begin()}
 if(m.kind==='readyList'&&stage==='practice')for(let id of m.ids)readyIds.add(id)
 if(m.kind==='dodge')receiveDodge(m.id,m)
 if(m.kind==='ack'&&m.round===round)confirmed=true
+if(m.kind==='clockReply')sampleClock(m)
+if(m.kind==='startAt')scheduleRace(m.at)
 if(m.kind==='phase')apply(m)
 if(m.kind==='end')finish(m.members)
 if(m.kind==='left'){members=m.members;if(mode==='arena')tags()}
@@ -87,6 +89,8 @@ key=[1,2,3].find(i=>!connections.has(i));connections.set(key,c)
 let k=m.info?.avatar
 members.push({id:key,name:clean(m.info?.name)||'เพื่อน',avatar:Number.isInteger(k)&&k>=0&&k<4?k:0,score:0})
 c.send({kind:'welcome',id:key,now:Date.now(),at:m.at});tellLobby()
+}else if(key!==undefined&&m.kind==='clock'){
+  c.send({kind:'clockReply',sent:m.sent,now:Date.now()})
 }else if(key!==undefined&&m.kind==='ready')markReady(key)
 else if(key!==undefined&&m.kind==='dodge')receiveDodge(key,m)
 else if(key!==undefined&&m.kind==='answer'&&m.round===round){accept(key,m.choice);if(picks[key]===m.choice)c.send({kind:'ack',round})}
@@ -119,6 +123,8 @@ let box=node('div','',$('screens'));box.className='screen'+(m.id===mine?' me':''
 let canvas=node('canvas','',box);canvas.id='canvas'+m.id
 node('div','',box).className='tag';node('div','',box).className='pick'
 }tags();startLesson()
+raceStart=0
+if(!host)syncClock(token)
 }
 function tags(){for(let m of members){
 let el=$('canvas'+m.id)?.parentElement;if(!el)continue
@@ -127,20 +133,65 @@ let c=stage==='answer'?picks[m.id]:stage==='question'&&m.id===mine?localChoice:-
 el.querySelector('.pick').textContent=c>=0?(stage==='answer'?(c===correct()?'✓ ':'✗ '):'')+actions[c]+' '+deck[round].answers[c]:''
 }}
 function correct(){let d=deck[round];return d.answers.indexOf(BANK[d.id].answer)}
-function phase(name,duration){
+let raceStart=0, clockSamples=[]
+function syncClock(ticket){
+  clockSamples=[]
+  function probe(){
+    if(ticket!==token||stage!=='practice'||raceStart||!upstream?.open)return
+    upstream.send({kind:'clock',sent:Date.now()})
+    setTimeout(probe,700)
+  }
+  probe()
+}
+function sampleClock({sent,now}){
+  if(stage!=='practice'||raceStart)return
+  const received=Date.now()
+  clockSamples.push({delay:received-sent,delta:now-(sent+received)/2})
+  if(clockSamples.length>15)clockSamples.shift()
+  // Median offset of the five fastest round trips limits queueing noise.
+  const best=clockSamples.slice().sort((a,b)=>a.delay-b.delay).slice(0,5)
+  best.sort((a,b)=>a.delta-b.delta)
+  offset=best[Math.floor(best.length/2)].delta
+}
+function scheduleRace(at){
+  if(stage!=='practice'||raceStart)return
+  raceStart=at+3000
+  const ticket=token
+  function atTime(deadline,fn){
+    function check(){
+      if(ticket!==token||mode!=='arena')return
+      const wait=deadline-Date.now()-offset
+      if(wait>0)setTimeout(check,Math.ceil(wait))
+      else fn()
+    }
+    check()
+  }
+  atTime(at,()=>{
+    if(stage!=='practice')return
+    apply({name:'countdown',until:at+4000,round:-1,members,picks:{}})
+    atTime(at+4000,()=>{
+      if(stage!=='countdown')return
+      if(host)phase('question',config.sec,at+4000)
+      else apply({name:'question',until:at+4000+config.sec*1000,round:0,members,picks:{}})
+    })
+  })
+}
+function phase(name,duration,start=Date.now()){
 if(name==='question'){round++;picks={}}
 if(name==='answer')for(let m of members)if(picks[m.id]===correct())m.score++
-let msg={kind:'phase',name,until:Date.now()+duration*1000,round,members,picks:name==='answer'?picks:{}}
-broadcast(msg);apply(msg)
+let msg={kind:'phase',name,until:start+duration*1000,round,members,picks:name==='answer'?picks:{}}
+// Both peers already have the deck and first question deadline.
+if(name!=='question'||round!==0)broadcast(msg)
+apply(msg)
 let k=token
 setTimeout(()=>{
 if(k!==token||mode!=='arena')return
-if(name==='countdown')phase('question',config.sec)
+
 if(name==='question')phase('answer',1.5)
 if(name==='obstacle')phase('question',config.sec)
 if(name==='answer'){if(round+1<deck.length)phase('obstacle',gapSeconds);else phase('finish',6)}
 if(name==='finish'){broadcast({kind:'end',members});finish(members)}
-},duration*1000)
+},Math.max(0,msg.until-Date.now()))
 }
 function apply(msg){
 if(stage==='practice')endLesson();stage=msg.name;round=msg.round;until=msg.until;members=msg.members;if(!host)picks=msg.picks
@@ -215,7 +266,8 @@ let ratio=canvas.clientWidth/Math.max(1,canvas.clientHeight)
 let h=multi?360:540,w=Math.round(h*Math.min(5,Math.max(.35,ratio)))
 if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
 let training=!preview&&stage==='practice',end=!preview&&stage==='finish'?6-remaining():-1
-let run=t*6.28
+const raceTime=preview?t:Math.max(0,(Date.now()+offset-raceStart)/1000)
+let run=raceTime*6.28+(preview?0:Math.PI/2)
 let age=action<0?0:Math.max(0,t-(own?pressedAt:revealAt))
 if(training){action=drills[lesson]??-1;age=matched!==null?t-matched:(t-started)%2.25;run=1.57}
 let flight=preview?-1:stage==='answer'?config.sec-.8:config.sec-remaining()-.8
@@ -247,7 +299,7 @@ v.lerp(body.worldToLocal(goal).sub(arm.position),power)
 arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),v.clone().normalize());arm.scale.y=v.length()/.46
 arm.children[1].scale.y=.237/arm.scale.y;arm.children[2].scale.y=.07/arm.scale.y
 }
-let distance=training?0:end<0?t*3:Math.min(end,2.48)*5
+let distance=training?0:end<0?raceTime*3:Math.min(end,2.48)*5
 parts.forEach((a,j)=>a.position.z=6-((j*3+480-(distance%48))%48))
 finishScene(tracks.get(kind),end,w,h);moveGate(tracks.get(kind),gate)
 if(size!==w+10000*h){renderer.setSize(w,h,false);size=w+10000*h}
