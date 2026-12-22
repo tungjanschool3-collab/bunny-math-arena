@@ -27,7 +27,7 @@ friends.onclick=()=>{
 $('capacity').onchange=()=>{friends.hidden=+$('capacity').value!==1;$('start').textContent=+$('capacity').value===1?'เริ่มวิ่งคนเดียว ▶':'สร้างห้องออนไลน์ ▶'}
 function tab(join){$('setup').hidden=join;$('joining').hidden=!join;$('joinTab').classList.toggle('sel',join);$('createTab').classList.toggle('sel',!join)}
 $('joinTab').onclick=()=>tab(true);$('createTab').onclick=()=>tab(false)
-if(location.hash.length===7){tab(true);$('code').value=location.hash.slice(1)}
+if(/^#[0-9]{6}$/.test(location.hash)){tab(true);$('code').value=location.hash.slice(1)}
 function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function build(){
 let pool=shuffle(BANK.map((_,i)=>i).filter(i=>config.cats.includes(BANK[i].category)))
@@ -37,15 +37,39 @@ let wrong=shuffle([-1,1,-2,2,-3,3,-4,4].map(k=>k+n).filter(x=>x>0)).slice(0,3)
 return {id,answers:shuffle([q.answer,...wrong.map(x=>(x/d).toFixed(d===1?0:1))])}
 })}
 function broadcast(data){for(let c of connections.values())if(c.open)c.send(data)}
+function inviteLink(){
+  const url=new URL(location.href)
+  url.hash=room
+  url.search='?play=7'
+  return url.href
+}
+function drawInvite(){
+  const canvas=$('qr')
+  const link=inviteLink()
+  if(canvas.dataset.link===link)return
+  const qr=qrcode(0,'M')
+  qr.addData(link)
+  qr.make()
+  const n=qr.getModuleCount(),scale=8
+  canvas.width=canvas.height=(n+8)*scale
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='white'
+  ctx.fillRect(0,0,canvas.width,canvas.height)
+  ctx.fillStyle='#111735'
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+    if(qr.isDark(y,x))ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale)
+  }
+  canvas.dataset.link=link
+}
 function lobby(){
-show('lobby');$('room').textContent=room;$('members').replaceChildren()
+show('lobby');drawInvite();$('room').textContent=room;$('members').replaceChildren()
 for(let m of members)node('p',icons[m.avatar]+'　'+m.name+(m.id===mine?' • คุณ':''),$('members'))
 $('settings').textContent=config.count+' ข้อ • '+config.sec+' วินาทีต่อข้อ • '+['ทศนิยม','จำนวนนับ','ผสม'][config.type]+' '+[...new Set(config.cats.map(i=>ops[i%4][0]))].join(' ')
 $('waiting').textContent=members.length+' / '+config.cap+' คน • '+(host?'เปิดหน้านี้ไว้จนจบเกม':'รอเจ้าของห้องเริ่มเกม')
 $('launch').hidden=!host;$('launch').disabled=members.length!==config.cap
 }
 function tellLobby(){broadcast({kind:'lobby',members,config});lobby()}
-$('copy').onclick=async()=>{let url=location.href.split('#')[0]+'#'+room;try{await navigator.clipboard.writeText(url);$('copy').textContent='คัดลอกแล้ว ✓'}catch{prompt('คัดลอกลิงก์นี้',url)}}
+$('copy').onclick=async()=>{let url=inviteLink();try{await navigator.clipboard.writeText(url);$('copy').textContent='คัดลอกแล้ว ✓'}catch{prompt('คัดลอกลิงก์นี้',url)}}
 function fail(reason){
 clearTimeout(timeout);token++;let old=peer;peer=null;old?.destroy();connections.clear();members=[];mine=0;upstream=null;show('home');alertUser(reason);$('start').disabled=$('join').disabled=false
 }
@@ -106,9 +130,9 @@ if(!cats.length||!Number.isInteger(count)||count<1||count>cats.length*50){alertU
 host=true;mine=0;offset=0;config={cap:+$('capacity').value,count,cats,type:+$('type').value,sec:+$('seconds').value}
 members=[{id:0,...myInfo(),score:0}]
 if(config.cap===1)launch()
-else{room=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x%32]).join('');network(true)}
+else{room=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,'0');network(true)}
 }
-$('join').onclick=()=>{soundOn();room=$('code').value.toUpperCase().trim();if(!/^[A-Z0-9]{6}$/.test(room))return alertUser('กรอกรหัสห้อง 6 ตัว');network(false)}
+$('join').onclick=()=>{soundOn();room=$('code').value.toUpperCase().trim();if(!/^[0-9]{6}$/.test(room))return alertUser('กรอกเลขห้อง 6 หลัก');network(false)}
 $('launch').onclick=()=>{if(host&&members.length===config.cap)launch()}
 function launch(){
 soundOn();members.forEach(m=>m.score=0);deck=build()

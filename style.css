@@ -14,3 +14,8 @@
 #keys.obstacle button.wrong{background:#ff7a92}
 #equation.orange,#equation.red{font-size:clamp(17px,min(4.7vw,4.9vh),46px);color:#ffbd32}
 #equation.red{color:#ff94ad}
+
+.invite{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+#qr{width:min(190px,60vw);height:auto;image-rendering:pixelated}
+.invite #room{margin:0 0 10px;font-size:clamp(30px,7vw,46px)}
+#lobby p{margin:8px 0}
