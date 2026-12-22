@@ -31,7 +31,19 @@ async function celebrate(){
   const from=Math.max(0,6-remaining())
   if(from<buffer.duration)cheerSource.start(0,from)
 }
+function runNow(){
+  if(mode!=='arena'||stage!=='practice'||lesson!==4||$('runNow').hidden)return
+  $('runNow').hidden=true
+  $('equation').textContent='พร้อมวิ่งแล้ว!'
+  if(host)markReady(mine)
+  else upstream.send({kind:'ready'})
+}
+document.getElementById('runNow').onclick=runNow
+addEventListener('keydown',e=>{
+  if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.code==='KeyS'||e.key.toLowerCase()==='s'))runNow()
+})
 function startLesson(){
+  $('runNow').hidden=true
   stage='practice';lesson=0;readyIds.clear()
   $('screens').classList.add('training')
   $('keys').hidden=false
@@ -71,6 +83,7 @@ function markReady(id){
   if(online.every(m=>readyIds.has(m.id)))phase('countdown',4)
 }
 function endLesson(){
+  $('runNow').hidden=true
   $('screens').classList.remove('training')
   $('equation').style.fontSize=''
   for(const b of $('keys').children)b.style.opacity=''
@@ -78,6 +91,7 @@ function endLesson(){
 function lessonFrame(){
   let now=clockSec(),age=now-started
   if(lesson===4){
+    if(!$('runNow').hidden)return
     let pending=members.filter(m=>!m.left&&!readyIds.has(m.id))
     $('notice').textContent='รอเพื่อนอีก '+pending.length+' คน'
     return
@@ -86,9 +100,9 @@ function lessonFrame(){
     lesson++
     if(lesson===4){
       $('equation').textContent='ซ้อมครบแล้ว!'
-      $('notice').textContent='รอเพื่อนซ้อมให้ครบ'
-      if(host)markReady(0)
-      else upstream.send({kind:'ready'})
+      $('keys').hidden=true
+      $('notice').textContent='กด S หรือแตะปุ่มเพื่อเริ่มวิ่ง'
+      $('runNow').hidden=false
       return
     }
     nextDemo();age=0

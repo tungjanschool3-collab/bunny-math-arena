@@ -17,7 +17,14 @@ ops.forEach(x=>{let btn=node('button',x,$('ops'));btn.className='sel';btn.onclic
 function categories(){return Array.from({length:8},(_,i)=>i).filter(i=>(+$('type').value===2||Math.floor(i/4)===+$('type').value)&&$('ops').children[i%4].classList.contains('sel'))}
 function available(){let max=categories().length*50;$('available').textContent=max?'สุ่มไม่ซ้ำจาก '+max+' ข้อ • เลือกได้หลายเครื่องหมาย':'เลือกอย่างน้อย 1 เครื่องหมาย';$('count').max=max;if(max&&+$('count').value>max)$('count').value=max}
 available();$('type').onchange=available
-$('capacity').onchange=()=>{$('start').textContent=+$('capacity').value===1?'เริ่มวิ่งคนเดียว ▶':'สร้างห้องออนไลน์ ▶'}
+const friends=node('button','เล่นกับเพื่อนออนไลน์', $('start').parentElement)
+friends.type='button'
+friends.onclick=()=>{
+  if(+$('capacity').value===1)$('capacity').value='2'
+  $('capacity').onchange()
+  if(!$('start').disabled)$('start').click()
+}
+$('capacity').onchange=()=>{friends.hidden=+$('capacity').value!==1;$('start').textContent=+$('capacity').value===1?'เริ่มวิ่งคนเดียว ▶':'สร้างห้องออนไลน์ ▶'}
 function tab(join){$('setup').hidden=join;$('joining').hidden=!join;$('joinTab').classList.toggle('sel',join);$('createTab').classList.toggle('sel',!join)}
 $('joinTab').onclick=()=>tab(true);$('createTab').onclick=()=>tab(false)
 if(location.hash.length===7){tab(true);$('code').value=location.hash.slice(1)}
@@ -240,7 +247,7 @@ v.lerp(body.worldToLocal(goal).sub(arm.position),power)
 arm.quaternion.setFromUnitVectors(new THREE.Vector3(0,-1,0),v.clone().normalize());arm.scale.y=v.length()/.46
 arm.children[1].scale.y=.237/arm.scale.y;arm.children[2].scale.y=.07/arm.scale.y
 }
-let distance=end<0?t*3:Math.min(end,2.48)*5
+let distance=training?0:end<0?t*3:Math.min(end,2.48)*5
 parts.forEach((a,j)=>a.position.z=6-((j*3+480-(distance%48))%48))
 finishScene(tracks.get(kind),end,w,h);moveGate(tracks.get(kind),gate)
 if(size!==w+10000*h){renderer.setSize(w,h,false);size=w+10000*h}
